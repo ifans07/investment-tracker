@@ -1,0 +1,71 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model User {
+  id           String        @id @default(uuid())
+  name         String
+  email        String        @unique
+  password     String        // bcrypt hash
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  transactions Transaction[]
+  assetPrices  AssetPrice[]
+  userSettings UserSetting[]
+}
+
+model Category {
+  id           Int           @id @default(autoincrement())
+  name         String        @unique
+  color        String        // Hex code, e.g. "#FF5733"
+  icon         String        // Lucide icon name, e.g. "TrendingUp"
+  transactions Transaction[]
+}
+
+model Transaction {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date         DateTime
+  assetName    String   // e.g. "BBRI", "BTC", "Emas Antam"
+  categoryId   Int
+  category     Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  type         String   // "BUY", "SELL", "DIVIDEND", "INTEREST"
+  quantity     Float    // Jumlah unit
+  price        Float    // Harga per unit (mata uang asal)
+  currency     String   @default("IDR") // USD, IDR, dll.
+  exchangeRate Float    @default(1.0)   // Nilai tukar mata uang asal ke IDR saat transaksi
+  fee          Float    @default(0.0)   // Biaya transaksi (mata uang asal)
+  notes        String?  @db.Text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model AssetPrice {
+  id           String   @id @default(uuid())
+  assetName    String
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currentPrice Float    // Harga pasar saat ini (mata uang asal)
+  currency     String   @default("IDR") // USD, IDR, dll.
+  updatedAt    DateTime @updatedAt
+
+  @@unique([assetName, userId])
+}
+
+model UserSetting {
+  id     String @id @default(uuid())
+  key    String
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  value  String
+
+  @@unique([key, userId])
+}
