@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
   // Disable file-system based routing cache to always get fresh server data  
   experimental: {
     serverActions: {

@@ -33,7 +33,7 @@ COPY --from=builder /app/node_modules ./node_modules
 # Buka port internal Next.js
 EXPOSE 3000
 ENV PORT 3000
-ENV HOSTNAME "0.0.0.0"
+#ENV HOSTNAME "0.0.0.0"
 
 # Jalankan server standalone (Bukan npm start)
 CMD ["node", "server.js"]

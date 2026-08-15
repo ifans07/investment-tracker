@@ -3,7 +3,7 @@ services:
   web:
     build: .
     ports:
-      - "3001:3000"
+      - "3002:3000"
     restart: always
     env_file:
       - .env
@@ -13,14 +13,14 @@ services:
     image: mariadb:10.11
     restart: always
     environment:
-      - MARIADB_ROOT_PASSWORD: root_password_rahasia
-      - MARIADB_DABASE: investment_tracker
-      - MARIADB_USER: investment_tracker_app
-      - MARIADB_PASSWORD: tracker_investment_12345;
+      - MARIADB_ROOT_PASSWORD=root_password_rahasia
+      - MARIADB_DATABASE=investment_tracker
+      - MARIADB_USER=investment_tracker_app
+      - MARIADB_PASSWORD=tracker_investment_12345
     ports:
-      - "3306:3306"
+      - "3307:3306"
     volumes:
-      - mariadb_tracker_data:/var/lib/mysql
+      - tracker_data:/var/lib/mysql
 
-  volumes:
-    mariadb_tracker_data:
+volumes:
+  tracker_data:
