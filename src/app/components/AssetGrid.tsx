@@ -193,25 +193,7 @@ export default function AssetGrid({ assets, onPriceUpdateSuccess, showValues = t
                 </span>
               </div>
 
-              {/* Profit / Loss Score */}
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-400">Gain / Loss:</span>
-                <div className={`flex items-center gap-1.5 text-xs font-bold ${
-                  isProfit ? "text-emerald-400" : "text-rose-400"
-                }`}>
-                  <span className="flex items-center gap-0.5">
-                    {isProfit ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
-                    {maskValue(formatCurrency(asset.profitLossIDR, "IDR"), showValues)}
-                  </span>
-                  <span className={`px-1.5 py-0.5 rounded-md font-semibold text-[10px] ${
-                    isProfit 
-                      ? "bg-emerald-500/10 border border-emerald-500/20" 
-                      : "bg-rose-500/10 border border-rose-500/20"
-                  }`}>
-                    {formatPercent(asset.profitLossPercent)}
-                  </span>
-                </div>
-              </div>
+
 
               {/* Dividen / Bunga jika ada */}
               {(asset.dividendsIDR > 0 || asset.interestIDR > 0) && (

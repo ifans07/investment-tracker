@@ -297,7 +297,23 @@ export default function TransactionForm({
           {/* Baris 4: Jumlah Unit & Harga Per Unit */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="quantity" className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Jumlah Unit / Lot</label>
+              {(() => {
+                const selectedCategory = categories.find(c => c.id.toString() === categoryId);
+                const catName = selectedCategory ? selectedCategory.name.toLowerCase() : "";
+                let unitLabel = "Jumlah Unit / Lot";
+                
+                if (catName.includes("reksa dana")) {
+                  unitLabel = "Unit Reksa Dana";
+                } else if (catName.includes("emas")) {
+                  unitLabel = "Jumlah (Satuan Gram)";
+                }
+
+                return (
+                  <label htmlFor="quantity" className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+                    {unitLabel}
+                  </label>
+                );
+              })()}
               <input
                 id="quantity"
                 type="number"
@@ -311,9 +327,23 @@ export default function TransactionForm({
               />
             </div>
             <div>
-              <label htmlFor="price" className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
-                Harga per Unit ({currency})
-              </label>
+              {(() => {
+                const selectedCategory = categories.find(c => c.id.toString() === categoryId);
+                const catName = selectedCategory ? selectedCategory.name.toLowerCase() : "";
+                let priceLabel = `Harga per Unit (${currency})`;
+                
+                if (catName.includes("reksa dana")) {
+                  priceLabel = `NAV/NAB (${currency})`;
+                } else if (catName.includes("emas")) {
+                  priceLabel = `Harga per Gram (${currency})`;
+                }
+
+                return (
+                  <label htmlFor="price" className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+                    {priceLabel}
+                  </label>
+                );
+              })()}
               <input
                 id="price"
                 type="number"

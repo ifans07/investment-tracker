@@ -245,7 +245,7 @@ export default function DashboardClient({
       </div>
 
       {/* Ringkasan Metrik Utama (Cards) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-3 gap-4 md:gap-6">
         {/* Card 1: Nilai Sekarang */}
         <div className="glow-card rounded-2xl p-5 relative overflow-hidden">
           <div className="absolute top-4 right-4 text-blue-500 opacity-20"><Briefcase size={28} /></div>
@@ -270,21 +270,6 @@ export default function DashboardClient({
           </div>
         </div>
 
-        {/* Card 3: Keuntungan/Kerugian */}
-        <div className="glow-card rounded-2xl p-5 relative overflow-hidden">
-          <div className={`absolute top-4 right-4 opacity-20 ${isProfit ? "text-emerald-500" : "text-rose-500"}`}>
-            {isProfit ? <TrendingUp size={28} /> : <TrendingDown size={28} />}
-          </div>
-          <span className="text-slate-400 text-xs font-semibold uppercase tracking-wider">Keuntungan Portofolio</span>
-          <h3 className={`text-xl md:text-2xl font-black mt-2 ${isProfit ? "text-emerald-400" : "text-rose-400"}`}>
-            {isProfit ? "+" : ""}
-            {maskValue(formatCurrency(summary.totalProfitLossIDR, "IDR"), showValues)}
-          </h3>
-          <div className={`flex items-center gap-1 font-bold text-xs mt-2 ${isProfit ? "text-emerald-400" : "text-rose-400"}`}>
-            {isProfit ? <ArrowUpRight size={14} /> : <TrendingDown size={14} />}
-            <span>{formatPercent(summary.totalProfitLossPercent)}</span>
-          </div>
-        </div>
 
         {/* Card 4: Dividen & Bunga */}
         <div className="glow-card rounded-2xl p-5 relative overflow-hidden">
@@ -448,9 +433,9 @@ export default function DashboardClient({
       {/* Konten Tab */}
       <div className="flex-1">
         {activeTab === "overview" && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
-            {/* Box Kiri: Alokasi Aset Donut */}
-            <div className="glow-card rounded-3xl p-6">
+          <div className="grid grid-cols-1 gap-6 md:gap-8">
+            {/* Box: Alokasi Aset Donut */}
+            <div className="glow-card rounded-3xl p-6 w-full">
               <h3 className="text-base font-bold text-slate-100 mb-4 flex items-center gap-2">
                 <span className="w-1.5 h-4 bg-blue-500 rounded-full" />
                 Alokasi Sektoral Investasi
@@ -460,15 +445,6 @@ export default function DashboardClient({
                 totalValue={summary.totalCurrentValueIDR} 
                 showValues={showValues}
               />
-            </div>
-
-            {/* Box Kanan: Bar Performa Keuntungan */}
-            <div className="glow-card rounded-3xl p-6">
-              <h3 className="text-base font-bold text-slate-100 mb-4 flex items-center gap-2">
-                <span className="w-1.5 h-4 bg-purple-500 rounded-full" />
-                Kinerja Keuntungan per Aset
-              </h3>
-              <BarChart assets={assets} showValues={showValues} />
             </div>
           </div>
         )}
