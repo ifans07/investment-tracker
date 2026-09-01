@@ -3,6 +3,15 @@
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
+import {
+  sanitizeAssetName,
+  sanitizeCurrency,
+  sanitizeNotes,
+  validateNumericRange,
+  validateTransactionDate,
+  validateTransactionType,
+  checkRateLimit,
+} from "@/lib/security";
 
 export interface TransactionInput {
   date: string;
@@ -24,6 +33,54 @@ async function getUserId() {
     throw new Error("Unauthorized");
   }
   return session.user.id;
+}
+
+/**
+ * Validasi dan sanitasi seluruh input transaksi di server-side.
+ * Fungsi ini adalah "gerbang" utama keamanan data.
+ */
+function validateAndSanitizeInput(input: TransactionInput) {
+  // Validasi & sanitasi nama aset
+  const assetName = sanitizeAssetName(input.assetName);
+  if (!assetName || assetName.length < 1 || assetName.length > 50) {
+    throw new Error("Nama aset tidak valid (1-50 karakter alfanumerik)");
+  }
+
+  // Validasi tipe transaksi
+  const type = validateTransactionType(input.type);
+
+  // Validasi tanggal
+  const date = validateTransactionDate(input.date);
+
+  // Validasi mata uang
+  const currency = sanitizeCurrency(input.currency);
+
+  // Validasi angka-angka numerik
+  validateNumericRange(input.quantity, "Jumlah unit", 0.00000001);
+  validateNumericRange(input.price, "Harga per unit", 0);
+  validateNumericRange(input.exchangeRate || 1, "Kurs", 0.0001, 9_999_999);
+  validateNumericRange(input.fee || 0, "Biaya transaksi", 0);
+
+  // Validasi category ID
+  if (!Number.isInteger(input.categoryId) || input.categoryId <= 0) {
+    throw new Error("Kategori tidak valid");
+  }
+
+  // Sanitasi catatan
+  const notes = sanitizeNotes(input.notes, 500);
+
+  return {
+    date,
+    assetName,
+    categoryId: input.categoryId,
+    type,
+    quantity: input.quantity,
+    price: input.price,
+    currency,
+    exchangeRate: input.exchangeRate || 1.0,
+    fee: input.fee || 0.0,
+    notes,
+  };
 }
 
 // 1. Ambil semua kategori (Kategori tetap global)
@@ -57,23 +114,40 @@ export async function getTransactions() {
   }
 }
 
-// 3. Tambah transaksi baru
+// 3. Tambah transaksi baru (DENGAN VALIDASI KEAMANAN)
 export async function addTransaction(input: TransactionInput) {
   try {
     const userId = await getUserId();
+
+    // Rate Limiting: Maks 30 transaksi per menit per user
+    if (!checkRateLimit(`addTx:${userId}`, 30, 60_000)) {
+      return { success: false, error: "Terlalu banyak transaksi. Silakan tunggu sebentar." };
+    }
+
+    // Validasi & sanitasi semua input
+    const sanitized = validateAndSanitizeInput(input);
+
+    // Verifikasi bahwa kategori benar-benar ada di database
+    const category = await db.category.findUnique({
+      where: { id: sanitized.categoryId },
+    });
+    if (!category) {
+      return { success: false, error: "Kategori tidak ditemukan" };
+    }
+
     const tx = await db.transaction.create({
       data: {
         userId,
-        date: new Date(input.date),
-        assetName: input.assetName.toUpperCase(),
-        categoryId: input.categoryId,
-        type: input.type,
-        quantity: input.quantity,
-        price: input.price,
-        currency: input.currency.toUpperCase(),
-        exchangeRate: input.exchangeRate || 1.0,
-        fee: input.fee || 0.0,
-        notes: input.notes || "",
+        date: sanitized.date,
+        assetName: sanitized.assetName,
+        categoryId: sanitized.categoryId,
+        type: sanitized.type,
+        quantity: sanitized.quantity,
+        price: sanitized.price,
+        currency: sanitized.currency,
+        exchangeRate: sanitized.exchangeRate,
+        fee: sanitized.fee,
+        notes: sanitized.notes,
       },
     });
 
@@ -107,23 +181,37 @@ export async function addTransaction(input: TransactionInput) {
   }
 }
 
-// 4. Ubah transaksi
+// 4. Ubah transaksi (DENGAN VALIDASI KEAMANAN)
 export async function updateTransaction(id: string, input: TransactionInput) {
   try {
     const userId = await getUserId();
+
+    // Rate Limiting
+    if (!checkRateLimit(`updateTx:${userId}`, 30, 60_000)) {
+      return { success: false, error: "Terlalu banyak permintaan. Silakan tunggu sebentar." };
+    }
+
+    // Validasi ID format (UUID)
+    if (!id || typeof id !== "string" || id.length > 40) {
+      return { success: false, error: "ID transaksi tidak valid" };
+    }
+
+    // Validasi & sanitasi semua input
+    const sanitized = validateAndSanitizeInput(input);
+
     const tx = await db.transaction.update({
       where: { id, userId }, // Pastikan hanya bisa update milik sendiri
       data: {
-        date: new Date(input.date),
-        assetName: input.assetName.toUpperCase(),
-        categoryId: input.categoryId,
-        type: input.type,
-        quantity: input.quantity,
-        price: input.price,
-        currency: input.currency.toUpperCase(),
-        exchangeRate: input.exchangeRate || 1.0,
-        fee: input.fee || 0.0,
-        notes: input.notes || "",
+        date: sanitized.date,
+        assetName: sanitized.assetName,
+        categoryId: sanitized.categoryId,
+        type: sanitized.type,
+        quantity: sanitized.quantity,
+        price: sanitized.price,
+        currency: sanitized.currency,
+        exchangeRate: sanitized.exchangeRate,
+        fee: sanitized.fee,
+        notes: sanitized.notes,
       },
     });
 
@@ -131,14 +219,25 @@ export async function updateTransaction(id: string, input: TransactionInput) {
     return { success: true, transaction: tx };
   } catch (error: any) {
     console.error("Gagal mengubah transaksi:", error);
-    return { success: false, error: error.message };
+    return { success: false, error: "Gagal mengubah transaksi" };
   }
 }
 
-// 5. Hapus transaksi
+// 5. Hapus transaksi (DENGAN VALIDASI KEAMANAN)
 export async function deleteTransaction(id: string) {
   try {
     const userId = await getUserId();
+
+    // Rate Limiting
+    if (!checkRateLimit(`deleteTx:${userId}`, 20, 60_000)) {
+      return { success: false, error: "Terlalu banyak permintaan. Silakan tunggu sebentar." };
+    }
+
+    // Validasi ID
+    if (!id || typeof id !== "string" || id.length > 40) {
+      return { success: false, error: "ID transaksi tidak valid" };
+    }
+
     await db.transaction.delete({
       where: { id, userId }, // Pastikan milik sendiri
     });
@@ -146,7 +245,7 @@ export async function deleteTransaction(id: string) {
     return { success: true };
   } catch (error: any) {
     console.error("Gagal menghapus transaksi:", error);
-    return { success: false, error: error.message };
+    return { success: false, error: "Gagal menghapus transaksi" };
   }
 }
 
@@ -163,27 +262,37 @@ export async function getAssetPrices() {
   }
 }
 
-// 7. Perbarui harga pasar suatu aset
+// 7. Perbarui harga pasar suatu aset (DENGAN VALIDASI KEAMANAN)
 export async function updateAssetPrice(assetName: string, price: number, currency: string) {
   try {
     const userId = await getUserId();
-    const uppercaseAsset = assetName.toUpperCase();
+
+    // Rate Limiting
+    if (!checkRateLimit(`updatePrice:${userId}`, 30, 60_000)) {
+      return { success: false, error: "Terlalu banyak permintaan. Silakan tunggu sebentar." };
+    }
+
+    // Validasi & sanitasi input
+    const sanitizedAsset = sanitizeAssetName(assetName);
+    const sanitizedCurrency = sanitizeCurrency(currency);
+    validateNumericRange(price, "Harga", 0);
+
     const updated = await db.assetPrice.upsert({
       where: {
         assetName_userId: {
-          assetName: uppercaseAsset,
+          assetName: sanitizedAsset,
           userId,
         },
       },
       update: {
         currentPrice: price,
-        currency: currency.toUpperCase(),
+        currency: sanitizedCurrency,
       },
       create: {
         userId,
-        assetName: uppercaseAsset,
+        assetName: sanitizedAsset,
         currentPrice: price,
-        currency: currency.toUpperCase(),
+        currency: sanitizedCurrency,
       },
     });
 
@@ -191,7 +300,7 @@ export async function updateAssetPrice(assetName: string, price: number, currenc
     return { success: true, assetPrice: updated };
   } catch (error: any) {
     console.error("Gagal memperbarui harga aset:", error);
-    return { success: false, error: error.message };
+    return { success: false, error: "Gagal memperbarui harga aset" };
   }
 }
 

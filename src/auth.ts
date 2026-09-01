@@ -3,6 +3,7 @@ import { authConfig } from "./auth.config";
 import Credentials from "next-auth/providers/credentials";
 import { db } from "@/lib/db";
 import bcrypt from "bcryptjs";
+import { checkRateLimit } from "@/lib/security";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -15,17 +16,30 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
 
+        const email = (credentials.email as string).trim().toLowerCase();
+        const password = credentials.password as string;
+
+        // Rate Limiting: Blokir brute force login (maks 10 percobaan per 5 menit per email)
+        const rateLimitKey = `login:${email}`;
+        if (!checkRateLimit(rateLimitKey, 10, 300_000)) {
+          console.warn(`Rate limit exceeded for login: ${email}`);
+          return null;
+        }
+
         try {
           const user = await db.user.findUnique({
-            where: { email: credentials.email as string },
+            where: { email },
           });
 
-          if (!user) return null;
+          // Gunakan timing-safe comparison: selalu jalankan bcrypt.compare
+          // meskipun user tidak ditemukan, untuk mencegah timing attack.
+          if (!user) {
+            // Hash dummy agar waktu eksekusi tetap konsisten
+            await bcrypt.compare(password, "$2a$12$fakehashfakehashfakehashfakehashfakehashfakehashfake");
+            return null;
+          }
 
-          const passwordMatch = await bcrypt.compare(
-            credentials.password as string,
-            user.password
-          );
+          const passwordMatch = await bcrypt.compare(password, user.password);
 
           if (!passwordMatch) return null;
 
@@ -35,6 +49,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             email: user.email,
           };
         } catch (error) {
+          // Jangan bocorkan detail error ke client
           console.error("Auth error:", error);
           return null;
         }
@@ -58,5 +73,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   session: {
     strategy: "jwt",
+    maxAge: 24 * 60 * 60, // Sesi kedaluwarsa setelah 24 jam (sebelumnya default 30 hari)
   },
 });

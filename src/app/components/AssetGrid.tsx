@@ -193,7 +193,33 @@ export default function AssetGrid({ assets, onPriceUpdateSuccess, showValues = t
                 </span>
               </div>
 
+              {/* Advanced Profit / Loss Score */}
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-400">Total Return:</span>
+                {(() => {
+                  const netReturnIDR = asset.profitLossIDR + asset.dividendsIDR + asset.interestIDR;
+                  const netReturnPercent = asset.currentCostBasisIDR > 0 ? (netReturnIDR / asset.currentCostBasisIDR) * 100 : 0;
+                  const isNetProfit = netReturnIDR >= 0;
 
+                  return (
+                    <div className={`flex items-center gap-1.5 text-xs font-bold ${
+                      isNetProfit ? "text-amber-400" : "text-rose-400"
+                    }`}>
+                      <span className="flex items-center gap-0.5">
+                        {isNetProfit ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
+                        {maskValue(formatCurrency(netReturnIDR, "IDR"), showValues)}
+                      </span>
+                      <span className={`px-1.5 py-0.5 rounded-md font-semibold text-[10px] ${
+                        isNetProfit 
+                          ? "bg-amber-500/10 border border-amber-500/20" 
+                          : "bg-rose-500/10 border border-rose-500/20"
+                      }`}>
+                        {formatPercent(netReturnPercent)}
+                      </span>
+                    </div>
+                  );
+                })()}
+              </div>
 
               {/* Dividen / Bunga jika ada */}
               {(asset.dividendsIDR > 0 || asset.interestIDR > 0) && (

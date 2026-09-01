@@ -92,9 +92,9 @@ export default function RegisterPage() {
                 type="password"
                 name="password"
                 required
-                minLength={6}
+                minLength={8}
                 className="w-full bg-slate-950/50 border border-slate-800 text-white rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all placeholder:text-slate-600"
-                placeholder="Minimal 6 karakter"
+                placeholder="Min 8 karakter, huruf besar+kecil+angka"
               />
             </div>
 
